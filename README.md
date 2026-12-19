@@ -240,6 +240,79 @@ tar xf <tarball>
 export PATH="$HOME/.local/bin:$PATH"     # add to ~/.bashrc
 ```
 
+### Omarchy / Arch Linux (Hyprland/Wayland, native tarball)
+
+Tested on **Omarchy (Arch Linux, Hyprland/Wayland, monitor scale 1.5)** with the
+native **Beyond All Reason AppImage** (v1.2988.0) and the AutoHotkey Linux port
+v2.0.26-linux.23. Arch's `libjpeg-turbo` 3.2.x still ships `libjpeg.so.8`, so the
+port runs natively without a container.
+
+1. Install the AutoHotkey v2 Linux port into `~/.local` (no root):
+
+   ```bash
+   curl -fLO https://github.com/MonoEven/Autohotkey_Linux/releases/download/v2.0.26-linux.23/autohotkey-linux-2.0.26-linux.23-amd64.tar.gz
+   tar xf autohotkey-linux-2.0.26-linux.23-amd64.tar.gz
+   ./autohotkey-linux/tools/linux/install.sh --prefix ~/.local --version 2.0.26-linux.23 --yes
+   ahk --version        # ~/.local/bin is already on PATH on Omarchy
+   ```
+
+2. Make `/dev/uinput` writable (one-time) so the script can type and submit
+   cheat codes. The udev rule persists across reboots; `chmod` applies it to the
+   current session right away (reloading the `uinput` device itself can fail):
+
+   ```bash
+   echo 'KERNEL=="uinput", MODE="0666"' | sudo tee /etc/udev/rules.d/60-ahk-uinput.rules
+   sudo udevadm control --reload-rules
+   sudo chmod 0666 /dev/uinput
+   ahk --diag | grep uinput-writable    # expect: uinput-writable : yes
+   ```
+
+3. Run BAR through **XWayland**. The port's global hotkey and window detection
+   are X11-only, while the native SDL2 game picks Wayland by default. Prepend
+   `env SDL_VIDEODRIVER=x11` to the `Exec=` line in the BAR desktop entry
+   (`~/.local/share/applications/beyond-all-reason.desktop`), e.g.:
+
+   ```ini
+   Exec=env SDL_VIDEODRIVER=x11 "/home/you/Applications/Beyond-All-Reason-1.2988.0.AppImage" --no-sandbox %U
+   ```
+
+   Restart BAR, start a game, and confirm XWayland is in use:
+
+   ```bash
+   grep 'SDL driver' "$HOME/.local/state/Beyond All Reason/infolog.txt"   # expect: SDL driver  : x11
+   ```
+
+4. **Omarchy GTK scaling**: Omarchy exports `GDK_SCALE=2`, which renders this
+   fixed 424×734 GUI at 2× and pushes it off-screen. Launch the script with
+   `GDK_SCALE=1` (and optionally `GDK_DPI_SCALE=1.10` for slightly larger,
+   easier-to-read text; values of 1.15+ start clipping the fixed layout). A
+   small wrapper keeps this in one place:
+
+   ```bash
+   mkdir -p ~/.local/bin
+   cat > ~/.local/bin/bar-cheat <<'EOF'
+   #!/bin/sh
+   # Adjust the checkout path if the repo is not at ~/AutoHotkey
+   cd "$HOME/AutoHotkey" || exit 1
+   exec env GDK_SCALE=1 GDK_DPI_SCALE=1.10 AHK_INPUT_BACKEND=x11 ahk bar_cheat.ahk "$@"
+   EOF
+   chmod +x ~/.local/bin/bar-cheat
+   ~/.local/bin/bar-cheat
+   ```
+
+   Optionally create `~/.local/share/applications/bar-cheat.desktop` with an
+   absolute `Exec=/home/you/.local/bin/bar-cheat` so **BAR Cheat** appears in
+   the application launcher (run `update-desktop-database ~/.local/share/applications`
+   afterwards).
+
+   On Linux the window opens inset at 60,80 when it has no saved position so
+   its title bar stays below the Omarchy top bar and can be dragged; the
+   remembered position is saved in `bar_cheat.ini` when the GUI closes.
+
+5. In game, press **Alt+C** with the game focused to open the cheat GUI, use
+   the **Meta** tab → **Cheat ON**, then pick a unit and press **Enter** or
+   **Paste Code**.
+
 ### Notes & troubleshooting
 
 - **The one-time `/dev/uinput` rule matters.** Without it, pasting falls back to

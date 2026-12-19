@@ -98,7 +98,7 @@ global recentDisplay := []
 global ConfigFile := A_ScriptDir "/bar_cheat.ini"
 global GameWinCriteria := ["ahk_exe spring.exe", "Beyond All Reason"]
 global CurrentHotkey := ""
-global AppVersion := "1.2.1"
+global AppVersion := "1.2.0"
 
 ; Returns the window title/criteria of the game window, or 0 if not found.
 ; (WinTitle strings work on Windows and the Linux port; raw hwnds and
@@ -1428,15 +1428,24 @@ ShowGui() {
 
     ; Show the window, restoring the saved position if enabled
     showOpts := "w424 h734"
+    hasSavedPos := false
     if Integer(GetSetting("RememberPos", 1)) {
         px := IniRead(ConfigFile, "WindowPos", "X", "")
         py := IniRead(ConfigFile, "WindowPos", "Y", "")
         if px != "" && py != "" {
+            ; On the Linux port, keep the title bar clear of a top panel
+            ; (e.g. the Omarchy/Hyprland bar) so the window can be dragged.
+            minY := IsWslPort ? 70 : 0
             px := Min(Max(Number(px), -200), Number(A_ScreenWidth) - 100)
-            py := Min(Max(Number(py), 0), Number(A_ScreenHeight) - 100)
+            py := Min(Max(Number(py), minY), Number(A_ScreenHeight) - 100)
             showOpts .= " x" px " y" py
+            hasSavedPos := true
         }
     }
+    ; Without a saved position the port places the window at 0,0, tucked under
+    ; the top panel; start inset on Linux so it is visible and draggable.
+    if IsWslPort && !hasSavedPos
+        showOpts .= " x60 y80"
 gGui.Show(showOpts)
     if dark {
         ; Dark title bar (Windows 10 2004+); no-op on the Linux port where the

@@ -34,6 +34,15 @@ Do not duplicate the sections here into the README; link instead.
 - **Container tooling** (installed during development): `Xvfb`/`xvfb-run`,
   `xdotool`, `xinput`, `xev`, `wmctrl`, `imagemagick` (`import`/`convert`),
   `xclip`.
+- **Second host tested — Omarchy (Arch Linux, Hyprland/Wayland, scale 1.5)**:
+  native BAR AppImage (v1.2988.0) and the AHK port installed natively in
+  `~/.local` from the tarball (Arch's `libjpeg-turbo` 3.2.1 still provides
+  `libjpeg.so.8`). Three host differences matter: Omarchy exports
+  `GDK_SCALE=2` (run AHK with `GDK_SCALE=1 [GDK_DPI_SCALE=1.10]`), the native
+  SDL2 game picks native Wayland unless launched with `SDL_VIDEODRIVER=x11`
+  (the port's hotkey/window functions are X11-only), and `/dev/uinput` needs
+  the udev rule plus `chmod 0666 /dev/uinput` for the current session. User
+  install steps live in the README's Omarchy section.
 
 ## 2. Architecture: one source, two interpreters
 
@@ -220,6 +229,9 @@ later port release fixes the underlying defect. Port source references are to
 | Native-Wayland GUI invisible to `WinActive` | GTK backend selection when both `DISPLAY` and `WAYLAND_DISPLAY` are set | `EnvSet("GDK_BACKEND", "x11")` before GTK init |
 | `SendMessage`, dark title bar, redraw gestures | Windows-only or inert on the port | wrapped in `try` / tolerated no-ops; tree expand/scroll use the GTK helpers above instead of the inert `TVM_*` messages |
 | Caret jumps to the start after a programmatic `Edit.Value` change (e.g. the shared search query when switching tabs) | the port sets the GtkEntry text without moving the cursor and has no `EM_SETSEL` | `PortSearchCaretToEnd` traverses the window's widgets, finds the GtkEntry holding the query and calls `gtk_editable_set_position(entry, -1)` (cursor after the last character) |
+| Window opens at 0,0 with its title bar under a top panel (e.g. Omarchy bar), so it cannot be dragged | the port places a window with no saved position at 0,0 and `ShowGui` allowed any restored Y >= 0 | Linux starts with no saved position at `x60 y80` and clamps restored Y to >= 70 (Windows keeps `minY` 0 and its default placement) |
+| Fixed 424x734 GUI renders oversized and runs off-screen on Omarchy | host exports `GDK_SCALE=2` for XWayland apps (`xwayland:force_zero_scaling=true`) | launch with `GDK_SCALE=1`; optionally `GDK_DPI_SCALE=1.10` for ~10% larger text (1.15+ clips/wraps fixed labels like "Add to Team") |
+| Alt+C does nothing and paste reports game window not found with a native BAR install | BAR's SDL2 picks the native Wayland driver, but the port's global hotkey and `WinExist`/`WinActivate` are X11-only | launch BAR with `SDL_VIDEODRIVER=x11` so the `spring` window is an XWayland client (Flatpak BAR already is) |
 
 Porting-fold behaviors kept from session 1 (still required):
 
@@ -415,6 +427,22 @@ Port source files worth reading when something breaks
   (search box height, empty TreeView header).
 - Mapped the port defects behind each symptom (section 4) so future agents can
   distinguish script bugs from port bugs.
+
+**Session 3 — Omarchy / Hyprland host**
+
+- Installed the Linux port natively in `~/.local` on Omarchy (Arch) — no
+  distrobox needed; applied the `/dev/uinput` udev rule (plus `chmod 0666
+  /dev/uinput` for the live session) and verified `ahk --diag` reports
+  `uinput-writable: yes`.
+- Made the native BAR AppImage run its Spring engine on XWayland via
+  `SDL_VIDEODRIVER=x11` in the desktop entry, matching the Flatpak/XWayland
+  environment the port expects.
+- Worked around Omarchy's `GDK_SCALE=2` export with a wrapper setting
+  `GDK_SCALE=1 GDK_DPI_SCALE=1.10`; wrote the user-facing install steps into
+  the README's Omarchy section.
+- Added a Linux-only window inset (`x60 y80` default, `minY` 70 clamp for
+  restored positions) in `ShowGui` so the title bar is not buried under the
+  Omarchy top bar; Windows behaviour is unchanged.
 
 ## 8. Open items / limitations
 
